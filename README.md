@@ -1,150 +1,131 @@
 # Industrial Anomaly Detection on VisA
 
-A normal-only anomaly-detection study on two VisA product categories: **PCB1** and **Capsules**. The project evaluates a frozen DINOv2 feature extractor with a patch-level nearest-neighbour memory bank, including three-seed evaluation, image-level operating thresholds, brightness and blur perturbations, and a denser-memory experiment.
+A normal-only industrial anomaly detection study using the **PCB1** and **Capsules** categories from the VisA dataset. The project uses a frozen DINOv2 feature extractor and a patch-level nearest-neighbour memory bank to identify anomalous images.
 
-> **Assessment status:** experimental prototype. The current operating point has high defect miss rates and is **not suitable for autonomous factory-line rejection**. At most, it could be evaluated as a secondary screening aid with human inspection retained.
+The experiments were developed and executed in **Google Colab with a GPU runtime**. The repository provides the executed notebook, split definitions, result files, and a technical report.
+
+> **Scope:** This repository is an experimental evaluation, not a production-ready inspection system. The observed defect miss rates are too high for autonomous accept/reject decisions. Human inspection must be retained.
+
+## Project overview
+
+The pipeline follows these steps:
+
+1. Acquire the VisA dataset and extract the PCB1 and Capsules categories.
+2. Audit image counts, annotations, and dataset paths.
+3. Retain the official test split and create normal-only training and validation splits using seeds 42, 123, and 2027.
+4. Extract patch-level features using a frozen DINOv2 ViT-S/14 model (timm model: vit_small_patch14_dinov2.lvd142m).
+5. Build category-specific FAISS nearest-neighbour memory banks from normal training images.
+6. Calculate image-level anomaly scores and select operating thresholds from normal validation data.
+7. Evaluate the baseline, denser memory banks, brightness and blur perturbations, and false-negative cases.
+
+For the full methodology, quantitative results, failure analysis, limitations, and conclusions, see the technical report in the report/ directory.
 
 ## Dataset
 
-- **Source:** [Amazon Science VisA / Spot-the-Difference](https://github.com/amazon-science/spot-diff)
-- **Dataset licence:** CC BY 4.0 (see the dataset source for the licence and attribution requirements).
-- Only the PCB1 and Capsules categories are used. Images are not redistributed in this repository; obtain them from the official source.
+- **Dataset:** VisA (Visual Anomaly)
+- **Official source:** [Amazon Science Spot-the-Difference / VisA](https://github.com/amazon-science/spot-diff)
+- **Selected categories:** PCB1 and Capsules
+- **Dataset archive:** [VisA_20220922.tar](https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar)
 
-| Category | Normal images | Anomalous images | Total |
+The notebook downloads the official archive if it is not already present. It extracts only the selected categories. Dataset images are not redistributed in this repository.
+
+| Category | Normal | Anomaly | Total |
 |---|---:|---:|---:|
 | PCB1 | 1,004 | 100 | 1,104 |
 | Capsules | 602 | 100 | 702 |
 | **Total** | **1,606** | **200** | **1,806** |
 
-The official test split is retained. The official normal training images are split into training and validation subsets using three fixed random seeds (42, 123, 2027). Validation and training contain normal images only.
+The official test split is retained. Normal training images are divided into training and validation subsets using the three fixed seeds. The split CSV files are provided under splits/.
 
-| Subset | PCB1 | Capsules | Total |
-|---|---:|---:|---:|
-| Train normal | 768 | 461 | 1,229 |
-| Validation normal | 136 | 81 | 217 |
-| Test normal | 100 | 60 | 160 |
-| Test anomaly | 100 | 100 | 200 |
+## Repository structure
 
-The test set is unchanged across seeds. Train, validation, and test path-overlap checks returned zero overlaps for each seed.
+```text
+Dproots-Industrial-Anomaly-Detection/
+├── notebooks/
+│   └── Dproots_Industrial_Anomaly_Detection.ipynb
+├── splits/
+│   ├── train_seed_42.csv
+│   ├── val_seed_42.csv
+│   ├── train_seed_123.csv
+│   ├── val_seed_123.csv
+│   ├── train_seed_2027.csv
+│   ├── val_seed_2027.csv
+│   └── test_official.csv
+├── results/
+│   ├── baseline_results.csv
+│   ├── baseline_summary.csv
+│   ├── dense_memory_results.csv
+│   ├── robustness_results.csv
+│   ├── defect_area_analysis.csv
+│   └── split_integrity_audit.csv
+├── report/
+│   └── Dproots_Technical_Report.pdf
+├── requirements.txt
+└── README.md
+```
 
-## Data integrity checks
+## Reproducing the experiments in Google Colab
 
-- SHA-256 comparison found **zero exact duplicate image groups** among the 1,806 images.
-- Perceptual-hash screening generated candidate pairs across split boundaries. The candidate pairs were manually sampled for follow-up; 12 selected pairs were checked with SSIM. Their mean SSIM was 0.324 and maximum was 0.416.
-- These checks do not establish physical-sample identity or prove the absence of all near-duplicate leakage. Repeated PCB layouts can produce perceptual-hash matches even when images are not the same capture.
+The recommended environment is **Google Colab with a GPU runtime**. The notebook contains the complete experiment workflow, including dataset acquisition and extraction.
 
-## Method
+### 1. Open Google Colab
 
-1. Load a pretrained **DINOv2 ViT-S/14** model using `timm` (`vit_small_patch14_dinov2.lvd142m`) and freeze all model parameters.
-2. Resize images to 518 × 518 and apply ImageNet normalization.
-3. Extract 1,369 patch tokens per image, each with 384 dimensions. The CLS token is excluded.
-4. L2-normalize patch features. For each normal training image, randomly sample 64 patch vectors to construct a category-specific memory bank.
-5. Build a FAISS `IndexFlatIP` index for each category. The image anomaly score is the maximum patch-wise nearest-neighbour cosine distance, computed as (1 - \text{maximum cosine similarity}).
-6. Set each category's decision threshold to the 99th percentile of its normal validation scores. The threshold is estimated from validation data and then held fixed for test and perturbation evaluation.
+Go to [Google Colab](https://colab.research.google.com/) and create a new notebook.
 
-A second experiment increases memory sampling to 256 patches per training image. It uses the same feature extractor and evaluation protocol.
+### 2. Clone this repository
 
-## Metrics
+Run the following in a Colab code cell:
 
-- **AUROC:** image-level ranking performance over normal and anomalous test images.
-- **Defect miss rate:** false negatives divided by all anomalous test images.
-- **Good-part false rejection rate:** false positives divided by all normal test images.
+```python
+!git clone https://github.com/sriman-06/Dproots-Industrial-Anomaly-Detection.git
+%cd Dproots-Industrial-Anomaly-Detection
+```
 
-AUROC measures ranking, while miss and false-rejection rates depend on the selected validation threshold. They should not be interpreted interchangeably.
+### 3. Select a GPU runtime
 
-## Results: 64-patch baseline
+In Colab, select **Runtime → Change runtime type → T4 GPU** (or another available GPU).
 
-Mean and standard deviation across seeds 42, 123, and 2027:
+### 4. Install dependencies
 
-| Category | AUROC | Defect miss rate | Good-part false rejection |
-|---|---:|---:|---:|
-| PCB1 | 0.9148 ± 0.0074 | 0.6267 ± 0.1069 | 0.0000 ± 0.0000 |
-| Capsules | 0.9738 ± 0.0061 | 0.4700 ± 0.2718 | 0.0056 ± 0.0096 |
+```python
+!pip install -r requirements.txt
+```
 
-The model ranks many anomalous images above normal images, but the q99 operating threshold misses a substantial fraction of defects. This gap between AUROC and thresholded miss rate is a central limitation of the baseline.
+PyTorch and torchvision are supplied by the Colab runtime. The notebook also contains a dependency-installation cell for the experiment packages.
 
-## Brightness and blur evaluation
+### 5. Open and run the experiment notebook
 
-The original validation-derived thresholds were kept fixed. Perturbations were applied to test images before the normal image preprocessing:
+Open:
 
-- Brightness factors: 0.7 and 1.3
-- Gaussian blur: sigma 1.0 and 2.0
+notebooks/Dproots_Industrial_Anomaly_Detection.ipynb
 
-Mean results across the three seeds:
+Run the cells sequentially from the beginning. The notebook downloads the VisA archive to /content/VisA_20220922.tar when it is not already available, extracts PCB1 and Capsules under /content/visa_selected, and proceeds through data inspection, split preparation, feature extraction, memory-bank construction, evaluation, robustness testing, and failure analysis.
 
-| Category | Condition | AUROC | Defect miss rate | Good-part false rejection |
-|---|---|---:|---:|---:|
-| PCB1 | Original | 0.9148 | 0.6267 | 0.0000 |
-| PCB1 | Brightness 0.7 | 0.9167 | 0.6367 | 0.0000 |
-| PCB1 | Brightness 1.3 | 0.8997 | 0.6367 | 0.0033 |
-| PCB1 | Gaussian blur 1.0 | 0.9019 | 0.6333 | 0.0000 |
-| PCB1 | Gaussian blur 2.0 | 0.8947 | 0.6633 | 0.0033 |
-| Capsules | Original | 0.9738 | 0.4700 | 0.0056 |
-| Capsules | Brightness 0.7 | 0.9745 | 0.4633 | 0.0056 |
-| Capsules | Brightness 1.3 | 0.9527 | 0.5067 | 0.0111 |
-| Capsules | Gaussian blur 1.0 | 0.9738 | 0.4667 | 0.0111 |
-| Capsules | Gaussian blur 2.0 | 0.9631 | 0.4900 | 0.0111 |
+If you need to change the dataset locations, set the VISA_ROOT and VISA_ARCHIVE environment variables before running the notebook's path-configuration cell.
 
-Stronger blur reduced AUROC for both categories, with a larger decrease for PCB1. Increased brightness also reduced AUROC, particularly for Capsules. The miss rate remains high even before perturbation.
+### 6. Inspect outputs
 
-## Denser memory experiment: 256 patches per training image
+The committed split definitions are in splits/, and the experiment result CSV files are in results/. Running the notebook from the beginning regenerates the experiment outputs in the Colab runtime. The committed files are provided for inspection and comparison.
 
-| Category | Memory | Mean AUROC | Mean defect miss rate | Mean false rejection |
-|---|---:|---:|---:|---:|
-| PCB1 | 64 patches/image | 0.9148 | 0.6267 | 0.0000 |
-| PCB1 | 256 patches/image | 0.9393 | 0.5767 | 0.0067 |
-| Capsules | 64 patches/image | 0.9738 | 0.4700 | 0.0056 |
-| Capsules | 256 patches/image | 0.9822 | 0.4700 | 0.0056 |
+**Reproduction note:** Exact numerical results may vary with package versions, hardware, and runtime behaviour. The notebook records the experiment configuration and outputs used for this submission.
 
-The 256-patch memory improves mean AUROC for both categories. PCB1's mean miss rate decreases by five percentage points, while Capsules' mean miss rate is unchanged. The memory-bank storage increases by approximately four times: from about 57.6 MB total to 230.4 MB total for the two categories. Seed variability remains, so the denser bank is a useful comparison rather than a complete solution.
+## Technical report
 
-## Failure analysis
+The accompanying report contains:
 
-For the seed-42 baseline, the selected q99 thresholds produced 142 false negatives among 200 anomalous test images and zero false positives among 160 normal images.
+- Dataset and experimental setup
+- Model and memory-bank methodology
+- Baseline and multi-seed evaluation
+- Memory-density comparison
+- Brightness and blur robustness evaluation
+- False-negative analysis
+- Data-integrity checks, limitations, and conclusion
 
-Five low-scoring false negatives were inspected against their ground-truth masks:
+## Tools and disclosure
 
-| Category / image | Anomaly score | Threshold | Mask area |
-|---|---:|---:|---:|
-| PCB1 / 057.JPG | 0.124422 | 0.313862 | 0.2378% |
-| PCB1 / 076.JPG | 0.136882 | 0.313862 | 0.1068% |
-| PCB1 / 047.JPG | 0.144102 | 0.313862 | 0.1843% |
-| Capsules / 034.JPG | 0.141470 | 0.378172 | 0.0112% |
-| Capsules / 037.JPG | 0.152190 | 0.378172 | 0.0129% |
+The experiments use Python, PyTorch, timm, FAISS, scikit-learn, ImageHash, scikit-image, NumPy, and pandas. The DINOv2 backbone is pretrained and frozen; it is not fine-tuned using anomaly labels.
 
-The inspected PCB1 masks cover narrow, localized regions, while the two Capsules masks cover very small defect regions. Across the test anomalies, missed Capsules defects had a lower median mask area than detected Capsules defects. This is a descriptive association; it does not establish that defect area alone caused the misses.
-
-## Factory-line assessment
-
-**Do not use this model for autonomous accept/reject decisions.** The baseline misses too many defects at the selected operating thresholds. A low false-rejection rate does not compensate for the defect miss rate in a quality-control setting.
-
-A limited operator-assistance trial could be considered only after additional validation on production-representative data, with human inspection retained and a defined escalation policy.
-
-## Proposed two-week follow-up
-
-1. **Days 1–2:** Break down false negatives by defect type, mask area, and spatial location.
-2. **Days 3–5:** Compare denser patch sampling and full patch-memory coverage.
-3. **Days 6–8:** Evaluate multi-scale features and alternative patch-score aggregation.
-4. **Days 9–10:** Calibrate thresholds against explicit miss-versus-false-rejection costs using validation data only.
-5. **Days 11–12:** Repeat three-seed and brightness/blur evaluations for shortlisted variants.
-6. **Days 13–14:** Measure end-to-end latency and memory use, then run a factory-line simulation with human review.
-
-## Reproducibility
-
-The experiment is currently organized in a Colab notebook. Run the notebook from top to bottom in a GPU runtime after obtaining the VisA dataset from its official source. The notebook contains dataset preparation, split generation, duplicate checks, feature extraction, memory-bank construction, evaluation, perturbation tests, and failure analysis.
-
-The fixed split CSVs used by the experiments are:
-
-- `train_seed_42.csv`, `val_seed_42.csv`
-- `train_seed_123.csv`, `val_seed_123.csv`
-- `train_seed_2027.csv`, `val_seed_2027.csv`
-- `test_official.csv`
-
-Dataset images and pretrained model weights are not included in this repository. Exact package-version pinning and a standalone command-line runner remain to be added.
-
-## Tools and AI-use disclosure
-
-Experiments were run in Google Colab with a Tesla T4 GPU, using PyTorch, `timm`, and FAISS. The pretrained DINOv2 backbone was frozen; no supervised anomaly labels were used to train the feature extractor. ChatGPT was used for planning, code-review assistance, and documentation support. Dataset preparation, experiment execution, and result inspection were performed in the notebook.
+ChatGPT was used for coding assistance, code review, and documentation support. Dataset preparation, experiment execution, and result inspection were carried out using the notebook.
 
 ## References
 
