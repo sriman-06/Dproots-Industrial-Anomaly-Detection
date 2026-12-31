@@ -1,0 +1,18 @@
+# Core experiment dependencies
+numpy
+pandas
+Pillow
+matplotlib
+tqdm
+
+# Feature extraction and nearest-neighbour search
+timm
+faiss-cpu
+
+# Evaluation and data-integrity analysis
+scikit-learn
+ImageHash
+scikit-image
+
+# PyTorch and torchvision are provided by the Google Colab runtime.
+# Use a Colab GPU runtime to access CUDA-compatible builds.
