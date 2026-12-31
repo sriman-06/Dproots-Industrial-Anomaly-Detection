@@ -1,0 +1,7 @@
+seed,category,train_normal,val_normal,test_normal,test_anomaly,train_val_overlap,train_test_overlap,val_test_overlap
+42,pcb1,768,136,100,100,0,0,0
+42,capsules,461,81,60,100,0,0,0
+123,pcb1,768,136,100,100,0,0,0
+123,capsules,461,81,60,100,0,0,0
+2027,pcb1,768,136,100,100,0,0,0
+2027,capsules,461,81,60,100,0,0,0
