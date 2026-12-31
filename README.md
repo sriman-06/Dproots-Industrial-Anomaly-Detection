@@ -35,7 +35,7 @@ The notebook downloads the official archive if it is not already present. It ext
 | Capsules | 602 | 100 | 702 |
 | **Total** | **1,606** | **200** | **1,806** |
 
-The official test split is retained. Normal training images are divided into training and validation subsets using the three fixed seeds. The split CSV files are provided under splits/.
+The official test split is retained. Normal training images are divided into training and validation subsets using the three fixed seeds. The split CSV files are provided under splits/. The `split` column preserves the original VisA partition label; the experimental training and validation assignments are identified by the respective CSV filenames.
 
 ## Repository structure
 
@@ -105,7 +105,7 @@ If you need to change the dataset locations, set the VISA_ROOT and VISA_ARCHIVE 
 
 ### 6. Inspect outputs
 
-The committed split definitions are in splits/, and the experiment result CSV files are in results/. Running the notebook from the beginning regenerates the experiment outputs in the Colab runtime. The committed files are provided for inspection and comparison.
+The committed split definitions are in splits/, and the experiment result CSV files are in results/. Running the notebook recomputes the experiments for seeds 123 and 2027. The recorded seed-42 baseline results are included in the three-seed aggregation; seed 42 is not independently rerun as part of that aggregation. The committed files are provided for inspection and comparison.
 
 **Reproduction note:** Exact numerical results may vary with package versions, hardware, and runtime behaviour. The notebook records the experiment configuration and outputs used for this submission.
 
